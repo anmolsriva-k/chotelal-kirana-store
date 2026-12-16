@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: chotelal-kirana-store
+    runtime: python
+    plan: free
+    buildCommand: pip install --no-cache-dir -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: GROCERY_DB_PATH
+        value: data/grocery.db
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SESSION_TTL_HOURS
+        value: "24"
+      - key: LOGIN_MAX_ATTEMPTS
+        value: "5"
+      - key: LOGIN_LOCKOUT_SECONDS
+        value: "300"
+      - key: STORE_UPI_ID
+        value: chotelalkirana@upi
+      - key: ADMIN_INIT_PASSWORD
+        sync: false
+      - key: CASHIER_INIT_PASSWORD
+        sync: false
