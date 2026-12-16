@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chotelal Kirana Store — Store Management</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <div id="login-screen" class="login-screen hidden">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-badge">₹</div>
+        <div>
+          <h1 id="login-store-name">Chotelal Kirana Store</h1>
+          <p class="muted small">Chilbila, Pratapgarh, Uttar Pradesh - 230403</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="tab-signin" data-auth-tab="signin">Sign In</button>
+        <button type="button" class="auth-tab" id="tab-register" data-auth-tab="register">Create Account</button>
+      </div>
+
+      <form id="login-form" class="form-stack">
+        <div class="field">
+          <label for="login-username">Username</label>
+          <input id="login-username" type="text" placeholder="Enter your username" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+        </div>
+        <div id="login-error" class="alert alert-danger hidden"></div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Sign In</button>
+      </form>
+
+      <form id="register-form" class="form-stack hidden">
+        <div class="field">
+          <label for="reg-fullname">Full Name *</label>
+          <input id="reg-fullname" type="text" placeholder="e.g. Amit Verma" autocomplete="name" required />
+        </div>
+        <div class="field">
+          <label for="reg-username">Choose Username *</label>
+          <input id="reg-username" type="text" placeholder="e.g. amit_pos (3-32 chars)" autocomplete="username" minlength="3" maxlength="32" required />
+        </div>
+        <div class="field">
+          <label for="reg-password">Create Password *</label>
+          <input id="reg-password" type="password" placeholder="Minimum 8 characters" autocomplete="new-password" minlength="8" required />
+        </div>
+        <div class="field">
+          <label for="reg-confirm">Confirm Password *</label>
+          <input id="reg-confirm" type="password" placeholder="Re-enter password" autocomplete="new-password" minlength="8" required />
+        </div>
+        <div id="register-error" class="alert alert-danger hidden"></div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Create New Account</button>
+        <p class="muted small">New self-registered accounts start with Cashier access. Admin can upgrade roles anytime from Accounts.</p>
+      </form>
+
+      <div class="demo-accounts">
+        <p class="muted small">Use your own username and password to sign in or create a new store account.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-badge sm">₹</div>
+        <div class="sidebar-brand-text">
+          <strong id="sidebar-store-name">Chotelal Kirana Store</strong>
+          <span>Grocery POS</span>
+        </div>
+        <button id="close-sidebar-btn" class="icon-btn mobile-only" aria-label="Close menu">✕</button>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">📊</span>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-view="billing">
+          <span class="nav-icon">🧾</span>
+          <span>Billing</span>
+        </button>
+        <button class="nav-item" data-view="products">
+          <span class="nav-icon">🛒</span>
+          <span>Products</span>
+        </button>
+        <button class="nav-item" data-view="inventory">
+          <span class="nav-icon">📦</span>
+          <span>Inventory</span>
+        </button>
+        <button class="nav-item" data-view="stock_intake" id="nav-stock-intake">
+          <span class="nav-icon">📥</span>
+          <span>New Stock & Items</span>
+        </button>
+        <button class="nav-item" data-view="reports" id="nav-reports">
+          <span class="nav-icon">📈</span>
+          <span>Reports</span>
+        </button>
+        <button class="nav-item" data-view="accounts" id="nav-accounts">
+          <span class="nav-icon">🔐</span>
+          <span>Accounts</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-card">
+          <div class="user-avatar" id="user-avatar">A</div>
+          <div class="user-meta">
+            <strong id="user-fullname">User</strong>
+            <span id="user-role-badge" class="role-pill">Admin</span>
+          </div>
+        </div>
+        <button id="logout-btn" class="btn btn-outline btn-sm btn-block">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="open-sidebar-btn" class="icon-btn mobile-only" aria-label="Open menu">☰</button>
+          <div>
+            <h2 id="page-title">Dashboard</h2>
+            <p id="page-subtitle" class="muted small"></p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span id="topbar-date" class="chip"></span>
+          <button id="quick-qr-btn" class="btn btn-soft btn-sm" title="Open QR & Barcode Scanner">📱 QR Scanner</button>
+          <button id="quick-bill-btn" class="btn btn-primary btn-sm">+ New Bill</button>
+        </div>
+      </header>
+
+      <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+      <main id="main-content" class="main-content">
+        <!-- Views rendered dynamically by app.js -->
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL OVERLAY -->
+  <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div id="modal-box" class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-title">Modal</h3>
+        <button id="modal-close-btn" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- QR & BARCODE SCANNER OVERLAY -->
+  <div id="scanner-overlay" class="modal-overlay hidden" style="z-index:70" role="dialog" aria-modal="true">
+    <div class="modal-box" style="max-width:490px">
+      <div class="modal-header">
+        <h3 id="scanner-title">QR Code & Barcode Scanner</h3>
+        <button id="scanner-close-btn" class="icon-btn" aria-label="Close scanner">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <div id="scanner-device-row" class="hidden">
+          <label for="scanner-device-select">Camera</label>
+          <select id="scanner-device-select"></select>
+        </div>
+        <div id="scanner-camera-wrap" class="scanner-camera-wrap">
+          <video id="scanner-video" class="scanner-video" autoplay playsinline muted></video>
+          <div class="scanner-reticle"></div>
+        </div>
+        <div id="scanner-status" class="alert alert-info">Point your camera at a QR code or product barcode...</div>
+        <div class="scanner-upload-row">
+          <label for="scanner-file-input" class="btn btn-outline btn-sm" style="margin:0;cursor:pointer">
+            📁 Scan QR / Barcode Image
+          </label>
+          <input id="scanner-file-input" type="file" accept="image/*" class="hidden" />
+          <span class="small muted">Supports QR, EAN-13, UPC, Code 128</span>
+        </div>
+        <form id="scanner-manual-form" class="pos-search-bar" style="margin-bottom:0">
+          <input id="scanner-manual-input" type="text" placeholder="Or scan via USB scanner / paste QR or barcode..." autocomplete="off" />
+          <button type="submit" class="btn btn-primary">Use Code</button>
+        </form>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:500;cursor:pointer">
+            <input id="scanner-continuous" type="checkbox" style="width:auto" />
+            <span>Keep scanning multiple items</span>
+          </label>
+          <button type="button" id="scanner-done-btn" class="btn btn-outline btn-sm">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRINT-ONLY RECEIPT AREA -->
+  <div id="print-receipt-area" class="print-only"></div>
+
+  <script src="/vendor/zxing.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
