@@ -309,6 +309,7 @@
       billing: ["Billing Counter", "Scan barcode or search items to create a bill"],
       products: ["Products & Rates", isAdmin() ? "Manage items, selling rates, GST & suppliers" : "View product rates, GST & availability (read-only)"],
       inventory: ["Inventory & Stock", isAdmin() ? "Track current stock, receive arrivals & view history" : "View stock levels, alerts & movement history"],
+      stock_intake: ["New Stock & Items", "Receive new stock arrivals & add new store items (Owner & Cashier)"],
       reports: ["Sales Reports & Bill History", "Daily/monthly sales, profit, top sellers & receipts"],
       accounts: ["Accounts & Password", isAdmin() ? "Change password, create staff accounts & reset passwords" : "Manage your account password"],
     };
@@ -352,6 +353,15 @@
         state.categories = prodRes.categories;
         state.movements = movRes.movements;
         renderInventory();
+      } else if (state.view === "stock_intake") {
+        const [prodRes, movRes] = await Promise.all([
+          api("/api/products"),
+          api("/api/inventory/movements?limit=50"),
+        ]);
+        state.products = prodRes.products;
+        state.categories = prodRes.categories;
+        state.movements = movRes.movements;
+        renderStockIntake();
       } else if (state.view === "reports") {
         const [repRes, billsRes] = await Promise.all([
           api(`/api/reports?date=${encodeURIComponent(state.reportDate)}&month=${encodeURIComponent(state.reportMonth)}`),
@@ -1849,6 +1859,298 @@
         });
         toast("Stock updated successfully!", "success");
         closeModal();
+        await loadAndRenderView();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      }
+    });
+  }
+
+  // ---------------- NEW STOCK & ITEMS (OWNER + CASHIER) ----------------
+  function renderStockIntake() {
+    const firstProd = state.products[0];
+    const categories = [
+      "Staples & Grains",
+      "Dairy & Eggs",
+      "Oils & Ghee",
+      "Snacks & Beverages",
+      "Spices & Masalas",
+      "Vegetables & Fruits",
+      "Personal & Home Care",
+      "Bakery & Breakfast",
+      "General",
+    ];
+    const intakeMovements = state.movements.filter(
+      (m) => m.change_type === "stock_in" || m.change_type === "opening"
+    );
+
+    document.getElementById("main-content").innerHTML = `
+      <div class="alert alert-info">
+        Both <strong>Owner (Admin)</strong> and <strong>Cashier</strong> can receive new stock arrivals and register new grocery items here.
+      </div>
+
+      <div class="split-2">
+        <div class="card">
+          <div class="card-header">
+            <h3>1. Receive New Stock (Existing Item)</h3>
+            <button type="button" id="ns-scan-prod-btn" class="btn btn-soft btn-xs">📷 Scan QR / Barcode</button>
+          </div>
+          ${
+            state.products.length === 0
+              ? `<p class="muted">No products yet. Add a new item on the right first.</p>`
+              : `<form id="ns-stock-form" class="form-stack">
+                   <div class="field">
+                     <label for="ns-product">Select Product *</label>
+                     <select id="ns-product">
+                       ${state.products
+                         .map(
+                           (p) =>
+                             `<option value="${p.id}">${esc(p.name)} — ${formatQty(p.stock_qty, p.unit)} in stock (#${esc(p.barcode)})</option>`
+                         )
+                         .join("")}
+                     </select>
+                   </div>
+                   <div class="form-grid">
+                     <div class="field">
+                       <label for="ns-qty">Quantity Received (<span id="ns-unit-lbl">${esc(firstProd.unit)}</span>) *</label>
+                       <input id="ns-qty" type="number" step="any" min="0.01" required placeholder="e.g. 20 or 5.5" />
+                     </div>
+                     <div class="field">
+                       <label for="ns-date">Received Date *</label>
+                       <input id="ns-date" type="date" required value="${todayISO()}" />
+                     </div>
+                     <div class="field ${isAdmin() ? "" : "full-span"}">
+                       <label for="ns-supplier">Supplier *</label>
+                       <input id="ns-supplier" type="text" required value="${esc(firstProd.supplier)}" />
+                     </div>
+                     ${
+                       isAdmin()
+                         ? `<div class="field">
+                              <label for="ns-pp">Purchase Price / Unit (₹, optional)</label>
+                              <input id="ns-pp" type="number" step="any" min="0" value="${esc(firstProd.purchase_price)}" />
+                            </div>`
+                         : ""
+                     }
+                   </div>
+                   <div class="field">
+                     <label for="ns-note">Invoice / Delivery Note (Optional)</label>
+                     <input id="ns-note" type="text" placeholder="e.g. Received from supplier / Invoice #102" />
+                   </div>
+                   <div id="ns-stock-error" class="alert alert-danger hidden"></div>
+                   <button type="submit" class="btn btn-primary btn-block">+ Add Received Stock</button>
+                 </form>`
+          }
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>2. Add New Item (Brand New Product)</h3>
+          </div>
+          <form id="ns-new-item-form" class="form-stack">
+            <div class="form-grid">
+              <div class="field">
+                <label for="ni-barcode">Barcode / Item Code *</label>
+                <div class="input-with-btn">
+                  <input id="ni-barcode" type="text" required placeholder="e.g. 890100100125" />
+                  <button type="button" id="ni-scan-btn" class="btn btn-outline btn-sm">📷 Scan</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="ni-name">Item Name *</label>
+                <input id="ni-name" type="text" required placeholder="e.g. Britannia Good Day" />
+              </div>
+              <div class="field">
+                <label for="ni-category">Category *</label>
+                <select id="ni-category">
+                  ${categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}
+                </select>
+              </div>
+              <div class="field">
+                <label for="ni-unit">Unit *</label>
+                <select id="ni-unit">
+                  ${["kg", "g", "litre", "packet", "piece"].map((u) => `<option value="${u}">${u}</option>`).join("")}
+                </select>
+              </div>
+              ${
+                isAdmin()
+                  ? `<div class="field">
+                       <label for="ni-purchase">Purchase Price (₹) *</label>
+                       <input id="ni-purchase" type="number" step="any" min="0" required placeholder="0.00" />
+                     </div>`
+                  : ""
+              }
+              <div class="field">
+                <label for="ni-selling">Selling Rate per Unit (₹) *</label>
+                <input id="ni-selling" type="number" step="any" min="0" required placeholder="0.00" />
+              </div>
+              <div class="field">
+                <label for="ni-mrp">MRP (₹) *</label>
+                <input id="ni-mrp" type="number" step="any" min="0" required placeholder="0.00" />
+              </div>
+              <div class="field">
+                <label for="ni-gst">GST %</label>
+                <input id="ni-gst" type="number" step="any" min="0" value="5" />
+              </div>
+              <div class="field">
+                <label for="ni-supplier">Supplier *</label>
+                <input id="ni-supplier" type="text" required placeholder="e.g. Shree Balaji Agro" />
+              </div>
+              <div class="field">
+                <label for="ni-expiry">Expiry Date</label>
+                <input id="ni-expiry" type="date" />
+              </div>
+              <div class="field">
+                <label for="ni-stock">Opening Stock Received *</label>
+                <input id="ni-stock" type="number" step="any" min="0" required value="0" />
+              </div>
+              <div class="field">
+                <label for="ni-threshold">Low Stock Alert Level</label>
+                <input id="ni-threshold" type="number" step="any" min="0" value="5" />
+              </div>
+            </div>
+            <div id="ni-error" class="alert alert-danger hidden"></div>
+            <button type="submit" class="btn btn-primary btn-block">+ Save New Item to Store</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Recent Received Stock & New Items</h3>
+          <span class="badge badge-green">${intakeMovements.length} entries</span>
+        </div>
+        ${
+          intakeMovements.length === 0
+            ? `<p class="muted">No stock receipts logged yet.</p>`
+            : `<div class="table-wrap">
+                 <table>
+                   <thead>
+                     <tr>
+                       <th>Date</th>
+                       <th>Item</th>
+                       <th>Type</th>
+                       <th class="text-right">Added</th>
+                       <th class="text-right">Before → After</th>
+                       <th>Supplier</th>
+                       <th>Received By</th>
+                     </tr>
+                   </thead>
+                   <tbody>
+                     ${intakeMovements
+                       .slice(0, 20)
+                       .map(
+                         (m) => `
+                       <tr>
+                         <td class="small"><div>${esc(m.movement_date)}</div><div class="muted">${formatDateTime(m.created_at)}</div></td>
+                         <td><strong>${esc(m.product_name)}</strong></td>
+                         <td><span class="badge ${m.change_type === "stock_in" ? "badge-green" : "badge-blue"}">${m.change_type === "stock_in" ? "Stock Received" : "New Item"}</span></td>
+                         <td class="text-right num" style="font-weight:700;color:var(--primary)">+${formatQty(m.qty_change, m.unit)}</td>
+                         <td class="text-right num small">${formatQty(m.stock_before, "")} → <strong>${formatQty(m.stock_after, m.unit)}</strong></td>
+                         <td class="small">${esc(m.supplier || "-")}</td>
+                         <td class="small">${esc(m.user_name)}</td>
+                       </tr>`
+                       )
+                       .join("")}
+                   </tbody>
+                 </table>
+               </div>`
+        }
+      </div>
+    `;
+
+    if (state.products.length > 0) {
+      const prodSel = document.getElementById("ns-product");
+      const updateSelectedProdMeta = () => {
+        const prod = state.products.find((p) => p.id === Number(prodSel.value));
+        if (!prod) return;
+        document.getElementById("ns-unit-lbl").textContent = prod.unit;
+        document.getElementById("ns-supplier").value = prod.supplier;
+        const ppEl = document.getElementById("ns-pp");
+        if (ppEl) ppEl.value = prod.purchase_price;
+      };
+      prodSel.addEventListener("change", updateSelectedProdMeta);
+
+      document.getElementById("ns-scan-prod-btn").addEventListener("click", () => {
+        openBarcodeScanner({
+          title: "Scan Item to Receive Stock",
+          continuous: false,
+          onScan: (code) => {
+            const match = findProductFromScan(code);
+            if (match) {
+              prodSel.value = String(match.id);
+              updateSelectedProdMeta();
+              document.getElementById("ns-qty").focus();
+              return { ok: true, message: `Selected: ${match.name}` };
+            }
+            return false;
+          },
+        });
+      });
+
+      document.getElementById("ns-stock-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById("ns-stock-error");
+        errEl.classList.add("hidden");
+        const payload = {
+          product_id: Number(prodSel.value),
+          qty: Number(document.getElementById("ns-qty").value),
+          movement_date: document.getElementById("ns-date").value,
+          supplier: document.getElementById("ns-supplier").value.trim(),
+          note: document.getElementById("ns-note").value.trim(),
+        };
+        const ppEl = document.getElementById("ns-pp");
+        if (ppEl) payload.purchase_price = ppEl.value;
+        try {
+          const res = await api("/api/inventory/add-stock", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          toast(`Received stock for ${res.product.name} (Now: ${formatQty(res.product.stock_qty, res.product.unit)})`, "success");
+          await loadAndRenderView();
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.classList.remove("hidden");
+        }
+      });
+    }
+
+    document.getElementById("ni-scan-btn").addEventListener("click", () => {
+      openBarcodeScanner({
+        title: "Scan New Item Barcode / QR",
+        continuous: false,
+        onScan: (code) => {
+          document.getElementById("ni-barcode").value = extractProductCode(code);
+          return true;
+        },
+      });
+    });
+
+    document.getElementById("ns-new-item-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("ni-error");
+      errEl.classList.add("hidden");
+      const payload = {
+        barcode: document.getElementById("ni-barcode").value.trim(),
+        name: document.getElementById("ni-name").value.trim(),
+        category: document.getElementById("ni-category").value,
+        unit: document.getElementById("ni-unit").value,
+        selling_rate: Number(document.getElementById("ni-selling").value),
+        mrp: Number(document.getElementById("ni-mrp").value),
+        gst_percent: Number(document.getElementById("ni-gst").value || 0),
+        supplier: document.getElementById("ni-supplier").value.trim(),
+        expiry_date: document.getElementById("ni-expiry").value || null,
+        stock_qty: Number(document.getElementById("ni-stock").value || 0),
+        low_stock_threshold: Number(document.getElementById("ni-threshold").value || 5),
+      };
+      const ppEl = document.getElementById("ni-purchase");
+      if (ppEl) payload.purchase_price = Number(ppEl.value);
+      try {
+        const res = await api("/api/products", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        toast(`Added new item "${res.product.name}" to store!`, "success");
         await loadAndRenderView();
       } catch (err) {
         errEl.textContent = err.message;
